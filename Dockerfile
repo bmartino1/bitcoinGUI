@@ -38,6 +38,9 @@ COPY bitcoin-config-editor.desktop /usr/share/applications/bitcoin-config-editor
 RUN printf "[Default Applications]\\ntext/plain=bitcoin-config-editor.desktop\\n" > /etc/xdg/mimeapps.list \
  && update-desktop-database /usr/share/applications || true
 
+COPY xdg-open-bitcoin /usr/local/bin/xdg-open
+RUN chmod 755 /usr/local/bin/xdg-open
+
 COPY startapp.sh /startapp.sh
 RUN chmod 755 /startapp.sh
 VOLUME ["/config", "/blockchain"]
