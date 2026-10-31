@@ -1,0 +1,68 @@
+# bitcoinGUI — private Bitcoin Knots Qt Docker for Unraid
+
+Self-hosted Bitcoin Knots Qt GUI via jlesage's browser desktop. **Code and image contain no wallets, seeds, private keys or RPC credentials.**
+
+## Status
+Initial hardened rebuild from the archived Docker-BitcoinKnotsGUI project. **Not yet built or tested on Unraid; test before trusting with funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
+
+## Security and wallet model
+- Prefer offline/hardware signing for long-term holdings; don't put long-term private keys into the browser GUI container.
+- Only access HTTPS GUI from trusted LAN or VPN, **never port-forward port 5800**. Set a unique WEB_AUTHENTICATION_PASSWORD outside version control.
+- Keep /config persistent and protected. Never publish wallet files, bitcoin.conf with secrets, cookies or backups.
+- A stopped node needs time to catch up when restarted. A full archival node still stores all confirmed blocks, irrespective of Knots mempool relay policy.
+- Verify official Knots release signatures before enabling automatic binary updates. **This repository deliberately pins a version and requires manual upgrades.**
+
+## Build locally (no Docker Hub required)
+```sh
+git clone git@github.com:bmartino1/bitcoinGUI.git
+cd bitcoinGUI
+docker build --build-arg KNOTS_VERSION=29.4.3.knots20260508 -t bitcoin-gui:local .
+```
+The Dockerfile downloads official `SHA256SUMS` and checks the archive hash against it. **Important:** that alone is not an authenticated release signature, as the checksum list is downloaded from the same host. Validate `SHA256SUMS.asc` against official developer keys independently before relying on the image for wallet use. See `docs/SECURITY.md`.
+
+## Unraid example
+Create a protected appdata directory and a disk directory, replacing these examples with your actual paths. Set owner permissions appropriately; **do not chmod 777**.
+
+```sh
+docker run -d --name bitcoin-gui --restart unless-stopped \
+  --stop-timeout 180 \
+  -p 5800:5800 \
+  -e USER_ID=99 -e GROUP_ID=100 \
+  -e SECURE_CONNECTION=1 \
+  -e WEB_AUTHENTICATION=1 \
+  -e WEB_AUTHENTICATION_USERNAME=bitcoin \
+  -e WEB_AUTHENTICATION_PASSWORD='SET_A_STRONG_UNIQUE_PASSWORD' \
+  -v /mnt/user/appdata/bitcoin-gui:/config \
+  -v /mnt/disks/bitcoin-blockchain:/blockchain \
+  bitcoin-gui:local
+```
+
+Browse to `https://UNRAID-IP:5800` after confirming the container is accessible only from a trusted network. Self-signed TLS certificates may produce a browser warning; use a trusted TLS endpoint for remote access. Avoid storing passwords in shell history (use an env file with restricted permissions or the Unraid secret/config interface).
+
+**Important storage detail:** The default node datadir is `/config/.bitcoin`. To place the large `blocks` directory on your HDD, add `blocksdir=/blockchain` to `/config/.bitcoin/bitcoin.conf` after confirming the option with this Knots build. The directory `/blockchain/blocks` will hold blockchain block files while chainstate and wallet remain under protected appdata. Ensure the mounted HDD is present before starting.
+
+This defaults to a full node; it does not enable pruning. Blockchain synchronization can take significant time and space. HDD for blocks + SSD for chainstate is usually preferable to HDD for everything.
+
+## Environment
+| Name | Purpose |
+| --- | --- |
+| `KNOTS_VERSION` | Docker **build** argument, pinned by default |
+| `USER_ID`, `GROUP_ID` | jlesage user mapping, configured at runtime |
+| `SECURE_CONNECTION=1` | HTTPS for browser GUI |
+| `WEB_AUTHENTICATION=1` | Require browser login |
+| `WEB_AUTHENTICATION_USERNAME/PASSWORD` | Set unique credentials |
+| `DISPLAY_WIDTH/HEIGHT` | GUI screen dimensions |
+
+Port 5900 (native VNC) is not published. Bitcoin RPC (8332) is not published; bitcoin P2P (8333) is not published by default. You can add a P2P port mapping later after reviewing firewall rules.
+
+## Upgrade
+1. Stop container cleanly and back up your wallet securely.
+2. Independently verify an official release and its signatures.
+3. Rebuild using an explicit `KNOTS_VERSION` and rebuild/recreate the Docker image.
+4. Do **not** overwrite /config or /blockchain when updating image.
+5. Test recovery using a watch-only wallet before placing live funds at risk.
+
+## Disaster recovery
+Source: this repository. Rebuild image locally. Restore the separately backed up /config or wallet backup with owner-only permissions. Reuse existing /blockchain data when available, otherwise resync.
+
+Old project used download-at-start, permission mode 777, and passwordless sudo. None of those mechanisms have been carried into this implementation.
