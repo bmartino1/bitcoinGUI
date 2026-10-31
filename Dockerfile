@@ -8,13 +8,19 @@ ENV APP_NAME="Bitcoin Knots Qt" \
     DISPLAY_HEIGHT=800 \
     SECURE_CONNECTION=1 \
     WEB_AUTHENTICATION=1 \
-    VNC_LISTENING_PORT=-1
+    VNC_LISTENING_PORT=-1 \
+    LANG=en_US.UTF-8 \
+    EDITOR=mousepad \
+    VISUAL=mousepad
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl tar coreutils libxcb1 libxkbcommon-x11-0 \
+      ca-certificates curl tar coreutils locales xdg-utils mousepad \
       libfontconfig1 libfreetype6 libgl1 libegl1 libdbus-1-3 libx11-xcb1 \
+      libxcb1 libxkbcommon-x11-0 libxrender1 libxext6 libxfixes3 libxi6 \
       libxcb-cursor0 libxcb-xinerama0 libxcb-randr0 libxcb-render-util0 \
       libxcb-keysyms1 libxcb-image0 libxcb-icccm4 libxcb-shape0 \
+    && sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen \
+    && locale-gen en_US.UTF-8 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY install-knots.sh /usr/local/bin/install-knots.sh
@@ -24,7 +30,8 @@ RUN chmod 755 /usr/local/bin/install-knots.sh \
  && if ldd /opt/bitcoin/bin/bitcoin-qt | grep -q "not found"; then \
       ldd /opt/bitcoin/bin/bitcoin-qt; \
       echo "ERROR: bitcoin-qt has unresolved shared libraries" >&2; exit 1; \
-    fi
+    fi \
+ && /opt/bitcoin/bin/bitcoin-qt -version >/dev/null
 
 COPY startapp.sh /startapp.sh
 RUN chmod 755 /startapp.sh
