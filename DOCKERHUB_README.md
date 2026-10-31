@@ -5,7 +5,7 @@
 **Platform:** Linux x86-64 (amd64)  
 **GUI:** Bitcoin Knots Qt in a browser-accessible desktop, based on `jlesage/baseimage-gui`
 
-> **Release status:** The new image has **not yet passed a successful build or runtime test**. A previous build stopped because the builder could not resolve `bitcoinknots.org`. These instructions describe the intended deployment; do not assume the tag exists on Docker Hub until it has been successfully published and verified.
+> **Release status:** The image **built successfully on Debian 13 using Docker build host networking**. Its first GUI launch exited because of a missing Qt shared library. A dependency fix is committed but must be rebuilt and tested; do not assume this tag has been published or is ready for wallet use until verified.
 
 ## What is this?
 
@@ -24,6 +24,10 @@ docker pull bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508
 ```
 
 Use a versioned tag to make upgrades intentional. The `latest` tag should only be used if explicitly published after testing.
+
+## GUI features and compatibility
+
+The image includes a UTF-8 locale, additional Qt/X11 libraries, and Mousepad (a graphical text editor) for local configuration work. Browser authentication and HTTPS use the jlesage GUI base-image environment variables. The node is version-pinned and is not automatically updated at startup.
 
 ## Quick start (Unraid or Linux Docker host)
 
