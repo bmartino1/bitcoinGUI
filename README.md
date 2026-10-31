@@ -57,6 +57,14 @@ This defaults to a full node; it does not enable pruning. Blockchain synchroniza
 ## Legacy Docker compatibility review
 The retired Dockerfile included English UTF-8 locales, additional X11 runtime libraries, Mousepad for editing bitcoin.conf, and appdata GUI persistence. Those have been retained in a safer form. We intentionally removed the Ubuntu PPA, build-toolchain packages (official binaries are downloaded), unattended apt upgrades, `AUTOUPDATE`, passwordless sudo, recursive chmod 777, and the GUI restart loop. The baseimage provides application-user mapping and supervision. Qt should exit cleanly when closed, and Docker should stop cleanly via `docker stop`.
 
+## First-run Bitcoin configuration profiles
+
+The image can generate `/config/.bitcoin/bitcoin.conf` **only when it is absent or empty**. Nonempty user configurations are never overwritten. For a default full node, no extra variable is necessary. For future Lightning/LND integrations, set `BITCOIN_PROFILE=lightning` **on the first launch**; it seeds `server=1`, `txindex=1`, `prune=0` and loopback ZMQ endpoints. Set `BITCOIN_BLOCKSDIR=/blockchain` to keep blocks on a separate SSD mount.
+
+These are *configuration seeding* variables, not continuous synchronization: changing them later does not rewrite an existing file. RPC authentication is not generated, and no RPC/ZMQ ports are published by default. A separate LND container requires deliberately configured internal Docker networking, suitable RPC authentication and matching ZMQ endpoints; do not expose those ports publicly.
+
+See [Node Profiles / Lightning guide](docs/NODE_PROFILES.md) in the private source repository for the detailed environment table and security model.
+
 ## Environment
 | Name | Purpose |
 | --- | --- |
