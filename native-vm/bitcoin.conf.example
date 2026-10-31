@@ -1,0 +1,11 @@
+# Full archival node, suitable for standalone Qt wallet use.
+# Keep RPC off unless a separately secured integration needs it.
+prune=0
+server=0
+
+# For Lightning backend setup (separate planning needed):
+# server=1
+# txindex=1
+# zmqpubrawblock=tcp://127.0.0.1:28332
+# zmqpubrawtx=tcp://127.0.0.1:28333
+# Never set daemon=1 when running the GUI foreground.
