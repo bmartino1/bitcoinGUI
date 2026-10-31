@@ -14,7 +14,7 @@ ENV APP_NAME="Bitcoin Knots Qt" \
     VISUAL=mousepad
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl tar coreutils locales xdg-utils mousepad \
+      ca-certificates curl tar coreutils locales xdg-utils mousepad shared-mime-info desktop-file-utils \
       libfontconfig1 libfreetype6 libgl1 libegl1 libdbus-1-3 libx11-xcb1 \
       libxcb1 libxkbcommon-x11-0 libxrender1 libxext6 libxfixes3 libxi6 \
       libxcb-cursor0 libxcb-xinerama0 libxcb-randr0 libxcb-render-util0 \
@@ -33,6 +33,10 @@ RUN chmod 755 /usr/local/bin/install-knots.sh \
     fi \
  && test -x /opt/bitcoin/bin/bitcoin-qt \
  && test -e /usr/lib/x86_64-linux-gnu/libxcb-shape.so.0
+
+COPY bitcoin-config-editor.desktop /usr/share/applications/bitcoin-config-editor.desktop
+RUN printf "[Default Applications]\\ntext/plain=bitcoin-config-editor.desktop\\n" > /etc/xdg/mimeapps.list \
+ && update-desktop-database /usr/share/applications || true
 
 COPY startapp.sh /startapp.sh
 RUN chmod 755 /startapp.sh
