@@ -3,7 +3,7 @@
 Self-hosted Bitcoin Knots Qt GUI via jlesage's browser desktop. **Code and image contain no wallets, seeds, private keys or RPC credentials.**
 
 ## Status
-Initial hardened rebuild from the retired Docker-BitcoinKnotsGUI project. Source remains in a **private GitHub repository**; image distribution is via the **public Docker Hub repository** `bmmbmm01/bitcoinknotsgui`. Public images contain executable code only, not wallets or credentials. **The image has built on Debian/PVE, but the GUI previously exited due to a missing Qt shared library; a new build and GUI test are still required before publishing or trusting it with funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
+Initial hardened rebuild from the retired Docker-BitcoinKnotsGUI project. Source remains in a **private GitHub repository**; image distribution is via the **public Docker Hub repository** `bmmbmm01/bitcoinknotsgui`. Public images contain executable code only, not wallets or credentials. **The image was built and published on October 31, 2026. Qt browser GUI, login, and synchronization were tested. Always verify wallet backups and upstream signatures before using it for funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
 
 ## Security and wallet model
 - Prefer offline/hardware signing for long-term holdings; don't put long-term private keys into the browser GUI container.
@@ -29,7 +29,7 @@ docker push bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508
 docker tag bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508 bmmbmm01/bitcoinknotsgui:latest
 docker push bmmbmm01/bitcoinknotsgui:latest
 ```
-The Dockerfile downloads official `SHA256SUMS` and checks the archive hash against it. **Important:** that alone is not an authenticated release signature, as the checksum list is downloaded from the same host. Validate `SHA256SUMS.asc` against official developer keys independently before relying on the image for wallet use. See `docs/SECURITY.md`.
+Published Docker Hub tags: `29.4.3.knots20260508` and `latest` (same digest `sha256:f4a6b8d52c8d2d723c796a18f0afa2dce7a22db7e86b5bb1ba4c5f3cc2484ca5`).\n\nThe Dockerfile downloads official `SHA256SUMS` and checks the archive hash against it. **Important:** that alone is not an authenticated release signature, as the checksum list is downloaded from the same host. Validate `SHA256SUMS.asc` against official developer keys independently before relying on the image for wallet use. See `docs/SECURITY.md`.
 
 ## Unraid example
 Create a protected appdata directory and a disk directory, replacing these examples with your actual paths. Set owner permissions appropriately; **do not chmod 777**.
@@ -91,7 +91,7 @@ Old project used download-at-start, permission mode 777, and passwordless sudo. 
 
 ## Public Docker Hub publishing policy
 - Public image: `docker.io/bmmbmm01/bitcoinknotsgui`.
-- Versioned tag: `29.4.3.knots20260508`; use `latest` only when tested.
+- Versioned tag: `29.4.3.knots20260508`; `latest` was published after GUI testing; prefer the explicit version tag for reproducibility.
 - Docker Hub repository must be created as **public** in your Docker Hub account before pushing, if it doesn't exist yet.
 - A public repository does **not** reveal your private GitHub repository, but published image layers and metadata are visible to anyone; never copy secrets into build context.
 - Public distribution does not mean the GUI should be exposed to the public Internet.
