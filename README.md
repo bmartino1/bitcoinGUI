@@ -3,7 +3,7 @@
 Self-hosted Bitcoin Knots Qt GUI via jlesage's browser desktop. **Code and image contain no wallets, seeds, private keys or RPC credentials.**
 
 ## Status
-Initial hardened rebuild from the retired Docker-BitcoinKnotsGUI project. Source remains in a **private GitHub repository**; image distribution is via the **public Docker Hub repository** `bmmbmm01/bitcoinknotsgui`. Public images contain executable code only, not wallets or credentials. **Not yet built or tested on Unraid; test before trusting with funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
+Initial hardened rebuild from the retired Docker-BitcoinKnotsGUI project. Source remains in a **private GitHub repository**; image distribution is via the **public Docker Hub repository** `bmmbmm01/bitcoinknotsgui`. Public images contain executable code only, not wallets or credentials. **The image has built on Debian/PVE, but the GUI previously exited due to a missing Qt shared library; a new build and GUI test are still required before publishing or trusting it with funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
 
 ## Security and wallet model
 - Prefer offline/hardware signing for long-term holdings; don't put long-term private keys into the browser GUI container.
@@ -16,7 +16,18 @@ Initial hardened rebuild from the retired Docker-BitcoinKnotsGUI project. Source
 ```sh
 git clone git@github.com:bmartino1/bitcoinGUI.git
 cd bitcoinGUI
-docker build --build-arg KNOTS_VERSION=29.4.3.knots20260508 -t bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508 .\n\n# First verify the local build, GUI, release provenance, volumes and shutdown.\n# docker run ... (see below)\n\n# Then authenticate and publish the versioned tag:\ndocker login\ndocker push bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508\n\n# Optional: publish latest only after the versioned build passes testing:\ndocker tag bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508 bmmbmm01/bitcoinknotsgui:latest\ndocker push bmmbmm01/bitcoinknotsgui:latest
+docker build --build-arg KNOTS_VERSION=29.4.3.knots20260508 -t bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508 .
+
+# First verify the local build, GUI, release provenance, volumes and shutdown.
+# docker run ... (see below)
+
+# Then authenticate and publish the versioned tag:
+docker login
+docker push bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508
+
+# Optional: publish latest only after the versioned build passes testing:
+docker tag bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508 bmmbmm01/bitcoinknotsgui:latest
+docker push bmmbmm01/bitcoinknotsgui:latest
 ```
 The Dockerfile downloads official `SHA256SUMS` and checks the archive hash against it. **Important:** that alone is not an authenticated release signature, as the checksum list is downloaded from the same host. Validate `SHA256SUMS.asc` against official developer keys independently before relying on the image for wallet use. See `docs/SECURITY.md`.
 
@@ -42,6 +53,9 @@ Browse to `https://UNRAID-IP:5800` after confirming the container is accessible 
 **Important storage detail:** The default node datadir is `/config/.bitcoin`. To place the large `blocks` directory on your HDD, add `blocksdir=/blockchain` to `/config/.bitcoin/bitcoin.conf` after confirming the option with this Knots build. The directory `/blockchain/blocks` will hold blockchain block files while chainstate and wallet remain under protected appdata. Ensure the mounted HDD is present before starting.
 
 This defaults to a full node; it does not enable pruning. Blockchain synchronization can take significant time and space. HDD for blocks + SSD for chainstate is usually preferable to HDD for everything.
+
+## Legacy Docker compatibility review
+The retired Dockerfile included English UTF-8 locales, additional X11 runtime libraries, Mousepad for editing bitcoin.conf, and appdata GUI persistence. Those have been retained in a safer form. We intentionally removed the Ubuntu PPA, build-toolchain packages (official binaries are downloaded), unattended apt upgrades, `AUTOUPDATE`, passwordless sudo, recursive chmod 777, and the GUI restart loop. The baseimage provides application-user mapping and supervision. Qt should exit cleanly when closed, and Docker should stop cleanly via `docker stop`.
 
 ## Environment
 | Name | Purpose |
