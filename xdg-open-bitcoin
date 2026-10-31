@@ -1,0 +1,14 @@
+#!/bin/sh
+# Qt's "Open Configuration File" normally delegates to xdg-open.
+# In lightweight Openbox desktops, there may be no general MIME handler.
+# Handle only Bitcoin's bitcoin.conf directly; delegate all other URLs/files.
+case "${1:-}" in
+  */bitcoin.conf|file://*/bitcoin.conf)
+    file="$1"
+    case "$file" in file://*) file="${file#file://}" ;; esac
+    if [ -f "$file" ] && command -v mousepad >/dev/null 2>&1; then
+      exec mousepad "$file"
+    fi
+    ;;
+esac
+exec /usr/bin/xdg-open "$@"
