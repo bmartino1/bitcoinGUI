@@ -41,6 +41,10 @@ RUN printf "[Default Applications]\\ntext/plain=bitcoin-config-editor.desktop\\n
 COPY xdg-open-bitcoin /usr/local/bin/xdg-open
 RUN chmod 755 /usr/local/bin/xdg-open
 
+RUN mkdir -p /home/app \
+ && ln -s /config/.bitcoin /home/app/.bitcoin \
+ && ln -s /config/.bitcoin /root/.bitcoin
+
 COPY startapp.sh /startapp.sh
 RUN chmod 755 /startapp.sh
 VOLUME ["/config", "/blockchain"]
