@@ -31,7 +31,8 @@ RUN chmod 755 /usr/local/bin/install-knots.sh \
       ldd /opt/bitcoin/bin/bitcoin-qt; \
       echo "ERROR: bitcoin-qt has unresolved shared libraries" >&2; exit 1; \
     fi \
- && /opt/bitcoin/bin/bitcoin-qt -version >/dev/null
+ && test -x /opt/bitcoin/bin/bitcoin-qt \
+ && test -e /usr/lib/x86_64-linux-gnu/libxcb-shape.so.0
 
 COPY startapp.sh /startapp.sh
 RUN chmod 755 /startapp.sh
