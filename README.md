@@ -1,9 +1,9 @@
-# bitcoinGUI — private Bitcoin Knots Qt Docker for Unraid
+# bitcoinGUI — Bitcoin Knots Qt Docker for Unraid
 
 Self-hosted Bitcoin Knots Qt GUI via jlesage's browser desktop. **Code and image contain no wallets, seeds, private keys or RPC credentials.**
 
 ## Status
-Initial hardened rebuild from the archived Docker-BitcoinKnotsGUI project. **Not yet built or tested on Unraid; test before trusting with funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
+Initial hardened rebuild from the retired Docker-BitcoinKnotsGUI project. Source remains in a **private GitHub repository**; image distribution is via the **public Docker Hub repository** `bmmbmm01/bitcoinknotsgui`. Public images contain executable code only, not wallets or credentials. **Not yet built or tested on Unraid; test before trusting with funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
 
 ## Security and wallet model
 - Prefer offline/hardware signing for long-term holdings; don't put long-term private keys into the browser GUI container.
@@ -12,11 +12,11 @@ Initial hardened rebuild from the archived Docker-BitcoinKnotsGUI project. **Not
 - A stopped node needs time to catch up when restarted. A full archival node still stores all confirmed blocks, irrespective of Knots mempool relay policy.
 - Verify official Knots release signatures before enabling automatic binary updates. **This repository deliberately pins a version and requires manual upgrades.**
 
-## Build locally (no Docker Hub required)
+## Build and publish to public Docker Hub
 ```sh
 git clone git@github.com:bmartino1/bitcoinGUI.git
 cd bitcoinGUI
-docker build --build-arg KNOTS_VERSION=29.4.3.knots20260508 -t bitcoin-gui:local .
+docker build --build-arg KNOTS_VERSION=29.4.3.knots20260508 -t bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508 .\n\n# First verify the local build, GUI, release provenance, volumes and shutdown.\n# docker run ... (see below)\n\n# Then authenticate and publish the versioned tag:\ndocker login\ndocker push bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508\n\n# Optional: publish latest only after the versioned build passes testing:\ndocker tag bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508 bmmbmm01/bitcoinknotsgui:latest\ndocker push bmmbmm01/bitcoinknotsgui:latest
 ```
 The Dockerfile downloads official `SHA256SUMS` and checks the archive hash against it. **Important:** that alone is not an authenticated release signature, as the checksum list is downloaded from the same host. Validate `SHA256SUMS.asc` against official developer keys independently before relying on the image for wallet use. See `docs/SECURITY.md`.
 
@@ -34,7 +34,7 @@ docker run -d --name bitcoin-gui --restart unless-stopped \
   -e WEB_AUTHENTICATION_PASSWORD='SET_A_STRONG_UNIQUE_PASSWORD' \
   -v /mnt/user/appdata/bitcoin-gui:/config \
   -v /mnt/disks/bitcoin-blockchain:/blockchain \
-  bitcoin-gui:local
+  bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508
 ```
 
 Browse to `https://UNRAID-IP:5800` after confirming the container is accessible only from a trusted network. Self-signed TLS certificates may produce a browser warning; use a trusted TLS endpoint for remote access. Avoid storing passwords in shell history (use an env file with restricted permissions or the Unraid secret/config interface).
@@ -63,6 +63,15 @@ Port 5900 (native VNC) is not published. Bitcoin RPC (8332) is not published; bi
 5. Test recovery using a watch-only wallet before placing live funds at risk.
 
 ## Disaster recovery
-Source: this repository. Rebuild image locally. Restore the separately backed up /config or wallet backup with owner-only permissions. Reuse existing /blockchain data when available, otherwise resync.
+Source: this private repository. Pull the public image from Docker Hub, or rebuild locally. Restore the separately backed up /config or wallet backup with owner-only permissions. Reuse existing /blockchain data when available, otherwise resync.
 
 Old project used download-at-start, permission mode 777, and passwordless sudo. None of those mechanisms have been carried into this implementation.
+
+## Public Docker Hub publishing policy
+- Public image: `docker.io/bmmbmm01/bitcoinknotsgui`.
+- Versioned tag: `29.4.3.knots20260508`; use `latest` only when tested.
+- Docker Hub repository must be created as **public** in your Docker Hub account before pushing, if it doesn't exist yet.
+- A public repository does **not** reveal your private GitHub repository, but published image layers and metadata are visible to anyone; never copy secrets into build context.
+- Public distribution does not mean the GUI should be exposed to the public Internet.
+- Source repository can remain private; consumers pull the public image without GitHub access.
+- Publishing is not automated; the Docker Hub login and push run on your Docker-capable machine.
