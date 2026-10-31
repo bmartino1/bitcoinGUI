@@ -1,0 +1,18 @@
+# No wallet/key, runtime data, or secrets in Git
+config/
+wallets/
+blockchain/
+*.wallet
+wallet.dat
+bitcoin.conf
+.cookie
+*.env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.seed
+*.backup
+*.bak
+__pycache__/
