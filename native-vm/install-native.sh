@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 # For Debian 13 / Ubuntu LTS guest. No PVE disk operations or formatting here.
 VERSION="${KNOTS_VERSION:-29.4.3.knots20260508}"
@@ -51,7 +52,7 @@ if ! id bitcoin >/dev/null 2>&1; then
 fi
 install -d -m 700 -o bitcoin -g bitcoin /home/bitcoin/.bitcoin
 install -d -m 755 /usr/local/share/bitcoin-knots
-install -m 644 "$(dirname "${BASH_SOURCE[0]}")/bitcoin.conf.example" /usr/local/share/bitcoin-knots/bitcoin.conf.example
+install -m 644 "$SCRIPT_DIR/bitcoin.conf.example" /usr/local/share/bitcoin-knots/bitcoin.conf.example
 cat <<'EOF' >/usr/share/applications/bitcoin-knots.desktop
 [Desktop Entry]
 Version=1.0
