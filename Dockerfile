@@ -45,6 +45,9 @@ RUN mkdir -p /home/app \
  && ln -s /config/.bitcoin /home/app/.bitcoin \
  && ln -s /config/.bitcoin /root/.bitcoin
 
+COPY seed-bitcoin-conf.sh /usr/local/bin/seed-bitcoin-conf.sh
+RUN chmod 755 /usr/local/bin/seed-bitcoin-conf.sh
+
 COPY startapp.sh /startapp.sh
 RUN chmod 755 /startapp.sh
 VOLUME ["/config", "/blockchain"]
