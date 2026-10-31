@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bitcoin Configuration Editor
+Comment=Open local text configurations in Mousepad
+Exec=mousepad %f
+Terminal=false
+NoDisplay=true
+MimeType=text/plain;
+Categories=Utility;TextEditor;
