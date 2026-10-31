@@ -52,7 +52,7 @@ chmod 600 "$tmp"
 if [ -s "$conf" ]; then
   echo "[bitcoinGUI] bitcoin.conf populated elsewhere; preserving."
 else
-  mv -n "$tmp" "$conf"
+  mv -f "$tmp" "$conf"
   echo "[bitcoinGUI] Seeded bitcoin.conf for profile: $profile"
 fi
 trap - EXIT
