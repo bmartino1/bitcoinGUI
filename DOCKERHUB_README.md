@@ -29,6 +29,14 @@ Use a versioned tag to make upgrades intentional. The `latest` tag should only b
 
 The image includes a UTF-8 locale, additional Qt/X11 libraries, and Mousepad (a graphical text editor) for local configuration work. Browser authentication and HTTPS use the jlesage GUI base-image environment variables. The node is version-pinned and is not automatically updated at startup.
 
+## First-run Bitcoin configuration profiles
+
+The image can generate `/config/.bitcoin/bitcoin.conf` **only when it is absent or empty**. Nonempty user configurations are never overwritten. For a default full node, no extra variable is necessary. For future Lightning/LND integrations, set `BITCOIN_PROFILE=lightning` **on the first launch**; it seeds `server=1`, `txindex=1`, `prune=0` and loopback ZMQ endpoints. Set `BITCOIN_BLOCKSDIR=/blockchain` to keep blocks on a separate SSD mount.
+
+These are *configuration seeding* variables, not continuous synchronization: changing them later does not rewrite an existing file. RPC authentication is not generated, and no RPC/ZMQ ports are published by default. A separate LND container requires deliberately configured internal Docker networking, suitable RPC authentication and matching ZMQ endpoints; do not expose those ports publicly.
+
+See [Node Profiles / Lightning guide](docs/NODE_PROFILES.md) in the private source repository for the detailed environment table and security model.
+
 ## Quick start (Unraid or Linux Docker host)
 
 Create persistent folders first. Replace these sample paths with your actual SSD/HDD mounts, and verify both paths are mounted before launching. Do **not** apply `chmod 777`.
