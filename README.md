@@ -5,6 +5,10 @@ Self-hosted Bitcoin Knots Qt GUI via jlesage's browser desktop. **Code and image
 ## Status
 Initial hardened rebuild from the retired Docker-BitcoinKnotsGUI project. Source remains in a **private GitHub repository**; image distribution is via the **public Docker Hub repository** `bmmbmm01/bitcoinknotsgui`. Public images contain executable code only, not wallets or credentials. **The image was built and published on October 31, 2026. Qt browser GUI, login, and synchronization were tested. Always verify wallet backups and upstream signatures before using it for funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
 
+## Alternative native Debian / Ubuntu VM installation
+
+For an OS + full blockchain + wallet stored together on a removable, encrypted physical SSD passed through to a PVE VM by disk ID, see [native-vm/README.md](native-vm/README.md). This separate setup installs Bitcoin Knots Qt **without Docker** and includes disk portability and recovery notes.
+
 ## Security and wallet model
 - Prefer offline/hardware signing for long-term holdings; don't put long-term private keys into the browser GUI container.
 - Only access HTTPS GUI from trusted LAN or VPN, **never port-forward port 5800**. Set a unique WEB_AUTHENTICATION_PASSWORD outside version control.
