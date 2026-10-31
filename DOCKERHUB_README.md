@@ -1,63 +1,47 @@
-# Bitcoin Knots GUI — Docker Web Desktop
+# Bitcoin Knots GUI — Full Node & Wallet in Docker
 
-**Image:** `bmmbmm01/bitcoinknotsgui`  
-**Bitcoin Knots target release:** `29.4.3.knots20260508`  
-**Platform:** Linux x86-64 (amd64)  
-**GUI:** Bitcoin Knots Qt in a browser-accessible desktop, based on `jlesage/baseimage-gui`
+**Public Docker image:** `bmmbmm01/bitcoinknotsgui`  
+**Release:** `29.4.3.knots20260508`  
+**Architecture:** `linux/amd64`  
+**Web interface:** HTTPS on port `5800`
 
-> **Release status:** The image **built successfully on Debian 13 using Docker build host networking**. Its first GUI launch exited because of a missing Qt shared library. A dependency fix is committed but must be rebuilt and tested; do not assume this tag has been published or is ready for wallet use until verified.
+Run the Bitcoin Knots Qt desktop inside Docker and view it through your browser using the [jlesage GUI base image](https://github.com/jlesage/docker-baseimage-gui). Bitcoin Knots provides a self-verified full node and wallet interface, including its own transaction relay/mempool policy options. **Filtering mempool traffic does not remove confirmed transactions from blockchain storage.**
 
-## What is this?
+> **Status:** The `29.4.3.knots20260508` and `latest` images were pushed successfully on October 31, 2026. Both returned manifest digest `sha256:f4a6b8d52c8d2d723c796a18f0afa2dce7a22db7e86b5bb1ba4c5f3cc2484ca5`. The Qt browser GUI, HTTPS login, editor and blockchain synchronization were exercised during development. This is a community-maintained image, not an official Bitcoin Knots image. Test your own deployment and backups before placing funds at risk.
 
-An independently packaged Bitcoin Knots desktop node for users who prefer to manage their own Bitcoin verification and wallet interface on their own hardware. The graphical `bitcoin-qt` application runs inside a Docker container; its desktop is viewed in a web browser.
+## Quick start — Unraid / Docker
 
-This project is **not affiliated with or endorsed by the Bitcoin Knots developers**. Knots binaries are obtained from the official Bitcoin Knots website. Bitcoin Knots transaction-relay policy does **not** remove confirmed transactions from the blockchain or dramatically reduce archival disk requirements.
-
-**The Docker image contains application software only.** Blockchain databases, wallet files and settings must live in persistent storage outside the image.
-
-## Pull
-
-After the image is successfully published:
+Pull a **versioned** image:
 
 ```bash
 docker pull bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508
 ```
 
-Use a versioned tag to make upgrades intentional. The `latest` tag should only be used if explicitly published after testing.
+Create persistent storage for configuration and block files. Use real paths for your server; mount your dedicated SSD before starting Docker. For an Unraid example:
 
-## GUI features and compatibility
+```bash
+mkdir -p /mnt/user/appdata/bitcoin-gui
+# Make sure the intended SSD is actually mounted at /mnt/disks/bitcoin-blockchain
+```
 
-The image includes a UTF-8 locale, additional Qt/X11 libraries, and Mousepad (a graphical text editor) for local configuration work. Browser authentication and HTTPS use the jlesage GUI base-image environment variables. The node is version-pinned and is not automatically updated at startup.
-
-## First-run Bitcoin configuration profiles
-
-The image can generate `/config/.bitcoin/bitcoin.conf` **only when it is absent or empty**. Nonempty user configurations are never overwritten. For a default full node, no extra variable is necessary. For future Lightning/LND integrations, set `BITCOIN_PROFILE=lightning` **on the first launch**; it seeds `server=1`, `txindex=1`, `prune=0` and loopback ZMQ endpoints. Set `BITCOIN_BLOCKSDIR=/blockchain` to keep blocks on a separate SSD mount.
-
-These are *configuration seeding* variables, not continuous synchronization: changing them later does not rewrite an existing file. RPC authentication is not generated, and no RPC/ZMQ ports are published by default. A separate LND container requires deliberately configured internal Docker networking, suitable RPC authentication and matching ZMQ endpoints; do not expose those ports publicly.
-
-See [Node Profiles / Lightning guide](docs/NODE_PROFILES.md) in the private source repository for the detailed environment table and security model.
-
-## Quick start (Unraid or Linux Docker host)
-
-Create persistent folders first. Replace these sample paths with your actual SSD/HDD mounts, and verify both paths are mounted before launching. Do **not** apply `chmod 777`.
-
-Create a private environment file outside your Git repository:
+Keep credentials in a host-only environment file such as `/root/bitcoin-gui.env` (restrict it with `chmod 600`):
 
 ```ini
-# Example: /root/bitcoin-gui.env  (owner-readable only)
 USER_ID=99
 GROUP_ID=100
 SECURE_CONNECTION=1
 WEB_AUTHENTICATION=1
 WEB_AUTHENTICATION_USERNAME=bitcoin
-WEB_AUTHENTICATION_PASSWORD=REPLACE_WITH_A_LONG_UNIQUE_PASSWORD
+WEB_AUTHENTICATION_PASSWORD=CHANGE_TO_A_LONG_UNIQUE_PASSWORD
+BITCOIN_PROFILE=standalone
+BITCOIN_BLOCKSDIR=/blockchain
 ```
 
-Then run:
+Then start the container:
 
 ```bash
 docker run -d \
-  --name bitcoin-gui \
+  --name bitcoin-knots-gui \
   --restart unless-stopped \
   --stop-timeout 180 \
   --env-file /root/bitcoin-gui.env \
@@ -67,59 +51,76 @@ docker run -d \
   bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508
 ```
 
-Open `https://YOUR-DOCKER-HOST:5800` **only on a trusted LAN or VPN**. HTTPS may initially use a self-signed certificate. Do not forward this port from your router or expose the GUI directly to the internet.
+Open `https://YOUR-SERVER-IP:5800` from a **trusted LAN or VPN**. The generated TLS certificate may initially produce a browser warning; configure trusted TLS for wider internal use. **Never expose the GUI directly to the public Internet.** You can use a named volume for `/config` instead, but make sure backups include wallet and GUI configuration.
 
-The example `USER_ID=99` and `GROUP_ID=100` are common on Unraid. Use the actual intended account IDs and file ownership on other Linux hosts.
+For generic Debian/Linux, choose host paths and `USER_ID`/`GROUP_ID` matching the actual account permissions; the Unraid IDs are examples only. **Do not use recursive `chmod 777`.**
 
-### Storage layout
+## First-run bitcoin.conf profiles
 
-| Container path | Purpose | Recommended storage |
+On the **first launch**, when `/config/.bitcoin/bitcoin.conf` is missing or empty, the container seeds a readable `bitcoin.conf` file. The **Open Configuration File** button in Bitcoin Knots Qt opens it in a graphical text editor.
+
+The generated file is **not overwritten** if it already contains settings. Changing environment variables later will not silently replace your custom configuration. Edit the file and restart the application to apply most changes.
+
+| Environment variable | Default | Function |
 | --- | --- | --- |
-| `/config` | Bitcoin configuration, chainstate, wallet data, GUI settings | Protected persistent SSD/appdata |
-| `/blockchain` | Optional separate block-file location | Dedicated 2 TB SSD or larger |
+| `BITCOIN_PROFILE` | `standalone` | `standalone` or `lightning`, for first-run seeding |
+| `BITCOIN_BLOCKSDIR` | unset | Set `/blockchain` for block files on a separate mounted SSD |
+| `BITCOIN_RPC_BIND` | unset | Optional Lightning RPC binding, `127.0.0.1` or `0.0.0.0` |
+| `BITCOIN_RPC_ALLOWIP` | unset | Trusted RPC client network/CIDR when RPC bind is provided |
+| `BITCOIN_ZMQ_BIND` | `127.0.0.1` | ZMQ binding for block and transaction notifications |
 
-The application defaults to `-datadir=/config/.bitcoin`. To place block files on the separate disk, add `blocksdir=/blockchain` to `/config/.bitcoin/bitcoin.conf` **only after confirming the option with the installed release**. The `blocks` subdirectory will be created beneath the configured blocks directory. The chainstate and wallets remain under `/config/.bitcoin` unless separately configured.
+**Standalone profile (default):**
 
-A full archival node requires substantial free space and synchronization time. The image does not enable pruning by default. Your 2 TB SSD can be used for the blockchain, but monitor available capacity.
+```ini
+prune=0
+server=0
+```
 
-## Exposed services
+**Lightning-ready profile (`BITCOIN_PROFILE=lightning` on a fresh config):**
 
-| Port | Purpose | Policy |
-| --- | --- | --- |
-| TCP 5800 | Browser desktop | Trusted LAN/VPN only; authentication and TLS required |
-| TCP 5900 | Native VNC | Not published |
-| TCP 8332 | Bitcoin RPC | Not published |
-| TCP 8333 | Bitcoin peer-to-peer | Not published by default; optional after firewall review |
+```ini
+prune=0
+server=1
+txindex=1
+zmqpubrawblock=tcp://127.0.0.1:28332
+zmqpubrawtx=tcp://127.0.0.1:28333
+```
 
-**Public Docker Hub repository ≠ public-facing wallet GUI.** The image may be public, but the running wallet interface should remain private.
+This prepares a full archival node for potential LND, Core Lightning or other integrations, but **does not install a Lightning daemon**, provide RPC credentials, or automatically connect other containers. Modern Lightning implementations have different requirements; consult their documentation.
 
-## Wallet and offline security
+The `127.0.0.1` ZMQ endpoints are inside this container. A Lightning node in **another** container needs deliberately configured private networking, corresponding RPC credentials or secure cookie access, and compatible RPC/ZMQ bind addresses. RPC `8332`, ZMQ `28332/28333`, and native VNC `5900` are **not published** by the quick-start command. Do not publish them to your LAN or the Internet without carefully planning isolation and access controls.
 
-- Prefer a watch-only wallet with offline or hardware-device signing for substantial long-term funds.
-- Never put seed phrases, private keys, RPC passwords, wallet databases or recovery information in a Dockerfile, Docker image, Git repository or public issue.
-- Encrypt and securely back up wallet/recovery data separately from the node's blockchain.
-- Use a strong browser password and protect the host and persistent volumes.
-- Allow time for a clean shutdown before unplugging or moving a blockchain disk.
-- A stopped container can be restarted later; the node must synchronize blocks missed while offline.
-- Image downloads are not a substitute for verifying Bitcoin Knots release signatures.
+**Do not add `daemon=1`**: `bitcoin-qt` must stay in the foreground under the container supervisor. There is no startup `AUTOUPDATE`; use versioned Docker tags and upgrade intentionally.
 
-## Updating
+## Persistent storage and blockchain size
 
-1. Back up wallet data safely and stop the running container.
-2. Verify the exact upstream Bitcoin Knots release and its signatures.
-3. Pull the new **versioned** image once published.
-4. Recreate the container using the same persistent volume mounts.
-5. Verify wallet functionality, synchronization and logs before treating the upgrade as complete.
+| Container path | Stored data |
+| --- | --- |
+| `/config/.bitcoin` | `bitcoin.conf`, wallets, chainstate, indexes, RPC cookie and node data |
+| `/config/xdg/config` | Qt / GUI desktop configuration |
+| `/blockchain` | Optional externally mounted blocks directory when `BITCOIN_BLOCKSDIR=/blockchain` was selected |
 
-The project intentionally avoids silent automatic upgrades of wallet/node software.
+An unpruned full node requires **hundreds of GB** for the chain, with continuing growth. A dedicated **2 TB SSD** provides room for current synchronization and future growth, but check capacity and wear over time. With a separate blocks directory, chainstate and wallet files remain on `/config`, so that volume also needs adequate space and backups.
 
-## Support and references
+**Wallet keys and recovery information are irreplaceable; blockchain blocks can be resynced.** Use secure encrypted offline backups and, for meaningful holdings, prefer offline or hardware-based signing. This image must never include private keys or seed words.
 
-- [Docker Hub — bmmbmm01/bitcoinknotsgui](https://hub.docker.com/r/bmmbmm01/bitcoinknotsgui)
-- [Official Bitcoin Knots website](https://bitcoinknots.org/)
-- [Bitcoin Knots GitHub](https://github.com/bitcoinknots/bitcoin)
+## Security and operations
+
+- Protect `5800` with HTTPS, authentication, and LAN/VPN-only firewall rules. A public Docker Hub repository does **not** mean a public-facing wallet login.
+- Never commit `bitcoin.conf` containing secrets, wallet files, RPC cookies, credentials or recovery phrases to source control or bake them into images.
+- Verify upstream Bitcoin Knots binaries and release signatures independently. The image's build currently verifies the downloaded archive against a SHA256 manifest on the same upstream host, **not a separately authenticated signature**.
+- Stop cleanly using `docker stop -t 180 bitcoin-knots-gui` before disconnecting storage or making offline filesystem copies.
+- For upgrades, back up safely, pull an explicit tag, recreate the container with identical mounts and test operation. Do not mix wallet data with disposable container layers.
+- The GUI app will need to catch up on blocks missed when the container has been offline.
+
+## Resources
+
+- [Official Bitcoin Knots](https://bitcoinknots.org/)
+- [Bitcoin Knots source](https://github.com/bitcoinknots/bitcoin)
 - [jlesage GUI base image](https://github.com/jlesage/docker-baseimage-gui)
+- [Bitcoin Knots configuration generator](https://bitcoinconfig.space/)
+- [Configuration generator source](https://github.com/Sun0fABeach/bitcoin-knots-config-generator)
 
-The source repository is private. The public Docker Hub description is maintained separately in `DOCKERHUB_README.md`.
+### License and credits
 
-**Disclaimer:** Self-custody carries a risk of permanent financial loss. This container is not a substitute for secure offline key management, independent backups or careful verification.
+The container project is MIT-licensed. Bitcoin Knots and the jlesage base image are separate upstream projects with their own licenses and credits. This independently maintained image is **not endorsed or distributed by Bitcoin Knots developers**.
