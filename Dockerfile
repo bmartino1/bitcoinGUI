@@ -14,13 +14,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl tar coreutils libxcb1 libxkbcommon-x11-0 \
       libfontconfig1 libfreetype6 libgl1 libegl1 libdbus-1-3 libx11-xcb1 \
       libxcb-cursor0 libxcb-xinerama0 libxcb-randr0 libxcb-render-util0 \
-      libxcb-keysyms1 libxcb-image0 libxcb-icccm4 \
+      libxcb-keysyms1 libxcb-image0 libxcb-icccm4 libxcb-shape0 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY install-knots.sh /usr/local/bin/install-knots.sh
 RUN chmod 755 /usr/local/bin/install-knots.sh \
  && /usr/local/bin/install-knots.sh "$KNOTS_VERSION" "$TARGETARCH" \
- && rm /usr/local/bin/install-knots.sh
+ && rm /usr/local/bin/install-knots.sh \
+ && if ldd /opt/bitcoin/bin/bitcoin-qt | grep -q "not found"; then \
+      ldd /opt/bitcoin/bin/bitcoin-qt; \
+      echo "ERROR: bitcoin-qt has unresolved shared libraries" >&2; exit 1; \
+    fi
 
 COPY startapp.sh /startapp.sh
 RUN chmod 755 /startapp.sh
