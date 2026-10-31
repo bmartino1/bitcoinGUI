@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+FROM jlesage/baseimage-gui:ubuntu-24.04-v4.8.0
+
+ARG KNOTS_VERSION=29.4.3.knots20260508
+ARG TARGETARCH=amd64
+ENV APP_NAME="Bitcoin Knots Qt" \
+    DISPLAY_WIDTH=1280 \
+    DISPLAY_HEIGHT=800 \
+    SECURE_CONNECTION=1 \
+    WEB_AUTHENTICATION=1 \
+    VNC_LISTENING_PORT=-1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl tar coreutils libxcb1 libxkbcommon-x11-0 \
+      libfontconfig1 libfreetype6 libgl1 libegl1 libdbus-1-3 libx11-xcb1 \
+      libxcb-cursor0 libxcb-xinerama0 libxcb-randr0 libxcb-render-util0 \
+      libxcb-keysyms1 libxcb-image0 libxcb-icccm4 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY install-knots.sh /usr/local/bin/install-knots.sh
+RUN chmod 755 /usr/local/bin/install-knots.sh \
+ && /usr/local/bin/install-knots.sh "$KNOTS_VERSION" "$TARGETARCH" \
+ && rm /usr/local/bin/install-knots.sh
+
+COPY startapp.sh /startapp.sh
+RUN chmod 755 /startapp.sh
+VOLUME ["/config", "/blockchain"]
+EXPOSE 5800
