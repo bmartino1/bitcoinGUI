@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM jlesage/baseimage-gui:ubuntu-24.04-v4.8.0
+FROM jlesage/baseimage-gui:ubuntu-24.04-v4.15.1
 
 ARG KNOTS_VERSION=29.4.3.knots20260508
 ARG TARGETARCH=amd64
