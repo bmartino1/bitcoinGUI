@@ -70,7 +70,7 @@ jobs:
               set -euo pipefail
               export PATH=/opt/bitcoin/bin:$PATH
               test "$(cat /opt/bitcoin/VERSION)" = "$KNOTS"
-              bitcoin-qt -version
+              QT_QPA_PLATFORM=minimal bitcoin-qt -version
               bitcoind -version
               bitcoin-cli -version
               for binary in bitcoin-qt bitcoind bitcoin-cli; do
