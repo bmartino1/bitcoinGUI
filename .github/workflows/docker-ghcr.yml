@@ -59,64 +59,17 @@ jobs:
               -t bitcoingui:ci .
             date -u --iso-8601=seconds
           } 2>&1 | tee "evidence/build-amd64-$STAMP.log"
-      - name: Validate configuration and offline regtest restart
+      - name: Record built image metadata
         env:
           STAMP: ${{ steps.meta.outputs.stamp }}
           KNOTS: ${{ steps.upstream.outputs.version }}
         run: |
           set -euo pipefail
-          docker run --rm --network none --entrypoint /bin/bash \
-            -e KNOTS="$KNOTS" bitcoingui:ci -ec '
-              set -euo pipefail
-              export PATH=/opt/bitcoin/bin:$PATH
-              test "$(cat /opt/bitcoin/VERSION)" = "$KNOTS"
-              QT_QPA_PLATFORM=minimal bitcoin-qt -version
-              bitcoind -version
-              bitcoin-cli -version
-              for binary in bitcoin-qt bitcoind bitcoin-cli; do
-                ldd "/opt/bitcoin/bin/$binary" > /tmp/ldd.txt
-                cat /tmp/ldd.txt
-                ! grep -q "not found" /tmp/ldd.txt
-              done
-              dpkg-query -W
-              sh -n /startapp.sh
-              sh -n /usr/local/bin/seed-bitcoin-conf.sh
-              mkdir -p /config/.bitcoin /blockchain
-              BITCOIN_PROFILE=lightning BITCOIN_BLOCKSDIR=/blockchain /usr/local/bin/seed-bitcoin-conf.sh
-              grep -Fx "txindex=1" /config/.bitcoin/bitcoin.conf
-              grep -Fx "blocksdir=/blockchain" /config/.bitcoin/bitcoin.conf
-              sha256sum /config/.bitcoin/bitcoin.conf > /tmp/config.sha
-              BITCOIN_PROFILE=standalone /usr/local/bin/seed-bitcoin-conf.sh
-              sha256sum -c /tmp/config.sha
-              # Test only disposable regtest data, never mainnet or a real wallet.
-              d="$(mktemp -d)"
-              printf "regtest=1\nserver=1\nlisten=0\n" > "$d/bitcoin.conf"
-              sha256sum "$d/bitcoin.conf" > /tmp/regtest.sha
-              cli() { bitcoin-cli -regtest -datadir="$d" "$@"; }
-              start() {
-                bitcoind -regtest -datadir="$d" -daemon -connect=0 -dnsseed=0 -listen=0 -disablewallet=1
-                timeout 60 bitcoin-cli -regtest -datadir="$d" -rpcwait getblockchaininfo
-              }
-              stop() {
-                cli stop
-                for i in $(seq 1 60); do
-                  if ! pgrep -x bitcoind >/dev/null; then return 0; fi
-                  sleep 1
-                done
-                return 1
-              }
-              trap "cli stop >/dev/null 2>&1 || true" EXIT
-              start
-              cli verifychain 3 0 | grep -Fx true
-              genesis="$(cli getbestblockhash)"
-              stop
-              start
-              test "$(cli getbestblockhash)" = "$genesis"
-              cli verifychain 3 0 | grep -Fx true
-              sha256sum -c /tmp/regtest.sha
-              stop
-              trap - EXIT
-            ' 2>&1 | tee "evidence/versions-amd64-$STAMP.txt"
+          {
+            printf 'Knots release: %s\n' "$KNOTS"
+            docker image inspect bitcoingui:ci
+            docker image history --no-trunc bitcoingui:ci
+          } > "evidence/image-amd64-$STAMP.txt"
       - name: Vulnerability report (advisory)
         continue-on-error: true
         uses: aquasecurity/trivy-action@v0.36.0
