@@ -14,7 +14,7 @@ For an OS + full blockchain + wallet stored together on a removable, encrypted p
 - Only access HTTPS GUI from trusted LAN or VPN, **never port-forward port 5800**. Set a unique WEB_AUTHENTICATION_PASSWORD outside version control.
 - Keep /config persistent and protected. Never publish wallet files, bitcoin.conf with secrets, cookies or backups.
 - A stopped node needs time to catch up when restarted. A full archival node still stores all confirmed blocks, irrespective of Knots mempool relay policy.
-- Verify official Knots release signatures before enabling automatic binary updates. **This repository deliberately pins a version and requires manual upgrades.**
+- Verify official Knots release signatures before enabling automatic binary updates. **Local builds deliberately pin a version; private GHCR staging candidates track upstream releases. Production upgrades require manual approval.**
 
 ## Build and publish to public Docker Hub
 ```sh
@@ -101,3 +101,10 @@ Old project used download-at-start, permission mode 777, and passwordless sudo. 
 - Public distribution does not mean the GUI should be exposed to the public Internet.
 - Source repository can remain private; consumers pull the public image without GitHub access.
 - Publishing is not automated; the Docker Hub login and push run on your Docker-capable machine.
+
+
+## Private GHCR staging automation
+
+AMD64 builds on main pushes, manual requests and the 28th of each month at 09:57 UTC resolve the latest official Knots release, verify its archive checksum using the existing installer, and test disposable offline regtest startup/restart plus first-run configuration preservation. No wallets, real chain data, credentials or host volumes are used. No production GUI or mainnet migration is tested. SHA256 integrity alone is not authenticated PGP verification; independently verify official signer fingerprints/signatures before using any candidate for funds. The Dockerfile default remains pinned for intentional local builds. GHCR latest and dev are identical staging aliases; scheduled/manual runs create dated snapshots and evidence releases. Actions evidence lasts 90 days and recognized historical versions/releases are eligible for cleanup after 365 days. Keep the package private unless explicitly reviewed for public distribution. Docker Hub and native VM upgrades remain manual.
+
+Never automatically rewrite bitcoin.conf, enable reindex/reindex-chainstate/rescan, change pruning or indexes, or restart a production node as part of CI. Review upstream release notes and options before upgrading; back up wallets securely and stop cleanly. A new binary may require database migration or verification despite unchanged configuration. Do not downgrade against migrated data without checking compatibility.

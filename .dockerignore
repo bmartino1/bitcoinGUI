@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!install-knots.sh
+!seed-bitcoin-conf.sh
+!startapp.sh
+!bitcoin-config-editor.desktop
+!xdg-open-bitcoin

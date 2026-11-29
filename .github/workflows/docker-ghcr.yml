@@ -1,0 +1,198 @@
+name: Bitcoin Knots GUI GHCR
+on:
+  schedule:
+    - cron: '57 9 28 * *'
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bitcoingui-ghcr
+  cancel-in-progress: false
+env:
+  IMAGE: ghcr.io/bmartino1/bitcoingui
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      stamp: ${{ steps.meta.outputs.stamp }}
+      month: ${{ steps.meta.outputs.month }}
+      knots: ${{ steps.upstream.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - id: meta
+        run: |
+          echo "stamp=$(date -u +%Y.%m.%d-%H%M%SZ)-r${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "month=$(date -u +%Y.%m)" >> "$GITHUB_OUTPUT"
+      - name: Resolve official Knots release
+        id: upstream
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          curl --fail --silent --show-error --location --retry 3 \
+            https://api.github.com/repos/bitcoinknots/bitcoin/releases/latest > evidence/upstream-release.json
+          version="$(jq -er '.tag_name | select(test("^v[0-9]+[.][0-9]+([.][0-9]+)?[.]knots[0-9]{8}$")) | ltrimstr("v")' evidence/upstream-release.json)"
+          jq -e --arg asset "bitcoin-$version-x86_64-linux-gnu.tar.gz" 'any(.assets[]; .name == $asset)' evidence/upstream-release.json >/dev/null
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          printf 'Candidate Knots %s; SHA256 integrity only, independently verify upstream PGP signatures before production.\n' "$version" | tee evidence/provenance.txt
+      - name: Build fresh AMD64 candidate
+        env:
+          STAMP: ${{ steps.meta.outputs.stamp }}
+          KNOTS: ${{ steps.upstream.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          {
+            date -u --iso-8601=seconds
+            docker buildx build --platform linux/amd64 --pull --no-cache --progress plain --load \
+              --build-arg "KNOTS_VERSION=$KNOTS" \
+              --label "org.opencontainers.image.created=$(date -u +%FT%TZ)" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.version=$STAMP" \
+              -t bitcoingui:ci .
+            date -u --iso-8601=seconds
+          } 2>&1 | tee "evidence/build-amd64-$STAMP.log"
+      - name: Validate configuration and offline regtest restart
+        env:
+          STAMP: ${{ steps.meta.outputs.stamp }}
+          KNOTS: ${{ steps.upstream.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --entrypoint /bin/bash \
+            -e KNOTS="$KNOTS" bitcoingui:ci -ec '
+              set -euo pipefail
+              export PATH=/opt/bitcoin/bin:$PATH
+              test "$(cat /opt/bitcoin/VERSION)" = "$KNOTS"
+              bitcoin-qt -version
+              bitcoind -version
+              bitcoin-cli -version
+              for binary in bitcoin-qt bitcoind bitcoin-cli; do
+                ldd "/opt/bitcoin/bin/$binary" > /tmp/ldd.txt
+                cat /tmp/ldd.txt
+                ! grep -q "not found" /tmp/ldd.txt
+              done
+              dpkg-query -W
+              sh -n /startapp.sh
+              sh -n /usr/local/bin/seed-bitcoin-conf.sh
+              mkdir -p /config/.bitcoin /blockchain
+              BITCOIN_PROFILE=lightning BITCOIN_BLOCKSDIR=/blockchain /usr/local/bin/seed-bitcoin-conf.sh
+              grep -Fx "txindex=1" /config/.bitcoin/bitcoin.conf
+              grep -Fx "blocksdir=/blockchain" /config/.bitcoin/bitcoin.conf
+              sha256sum /config/.bitcoin/bitcoin.conf > /tmp/config.sha
+              BITCOIN_PROFILE=standalone /usr/local/bin/seed-bitcoin-conf.sh
+              sha256sum -c /tmp/config.sha
+              # Test only disposable regtest data, never mainnet or a real wallet.
+              d="$(mktemp -d)"
+              printf "regtest=1\nserver=1\nlisten=0\n" > "$d/bitcoin.conf"
+              sha256sum "$d/bitcoin.conf" > /tmp/regtest.sha
+              cli() { bitcoin-cli -regtest -datadir="$d" "$@"; }
+              start() {
+                bitcoind -regtest -datadir="$d" -daemon -connect=0 -dnsseed=0 -listen=0 -disablewallet=1
+                timeout 60 bitcoin-cli -regtest -datadir="$d" -rpcwait getblockchaininfo
+              }
+              stop() {
+                cli stop
+                for i in $(seq 1 60); do
+                  if ! pgrep -x bitcoind >/dev/null; then return 0; fi
+                  sleep 1
+                done
+                return 1
+              }
+              trap "cli stop >/dev/null 2>&1 || true" EXIT
+              start
+              cli verifychain 3 0 | grep -Fx true
+              genesis="$(cli getbestblockhash)"
+              stop
+              start
+              test "$(cli getbestblockhash)" = "$genesis"
+              cli verifychain 3 0 | grep -Fx true
+              sha256sum -c /tmp/regtest.sha
+              stop
+              trap - EXIT
+            ' 2>&1 | tee "evidence/versions-amd64-$STAMP.txt"
+      - name: Vulnerability report (advisory)
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: bitcoingui:ci
+          format: json
+          output: evidence/vulnerabilities.json
+          exit-code: '0'
+      - name: SBOM (advisory)
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: bitcoingui:ci
+          format: spdx-json
+          output: evidence/sbom.spdx.json
+          exit-code: '0'
+      - name: Save tested image for publishing
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: docker save bitcoingui:ci | gzip > candidate.tar.gz
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evidence-amd64-${{ steps.meta.outputs.stamp }}
+          path: evidence/
+          retention-days: 90
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: tested-image-${{ steps.meta.outputs.stamp }}
+          path: candidate.tar.gz
+          retention-days: 1
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      STAMP: ${{ needs.build.outputs.stamp }}
+      MONTH: ${{ needs.build.outputs.month }}
+      KNOTS: ${{ needs.build.outputs.knots }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: tested-image-${{ needs.build.outputs.stamp }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: evidence-amd64-${{ needs.build.outputs.stamp }}
+          path: evidence
+      - name: Publish tested AMD64 image
+        run: |
+          set -euo pipefail
+          docker load -i candidate.tar.gz
+          docker tag bitcoingui:ci "$IMAGE:$STAMP"
+          docker push "$IMAGE:$STAMP"
+          docker buildx imagetools inspect "$IMAGE:$STAMP" | tee "evidence/image-digests-$STAMP.txt"
+          docker buildx imagetools create --prefer-index=false -t "$IMAGE:latest" -t "$IMAGE:dev" "$IMAGE:$STAMP"
+          if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            docker buildx imagetools create --prefer-index=false -t "$IMAGE:$MONTH" "$IMAGE:$STAMP"
+            gh release create "build-$STAMP" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Bitcoin Knots GUI build $STAMP" \
+              --notes "Automated GHCR staging build: $IMAGE:$STAMP (linux/amd64). Knots: $KNOTS. Source: $GITHUB_SHA. Build evidence attached. Independently verify release signatures before production." \
+              --latest=false evidence/*
+          fi
+      - name: Prune expired automated GHCR builds
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: python3 .github/scripts/prune-ghcr.py
