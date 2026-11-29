@@ -3,7 +3,7 @@
 Self-hosted Bitcoin Knots Qt GUI via jlesage's browser desktop. **Code and image contain no wallets, seeds, private keys or RPC credentials.**
 
 ## Status
-Initial hardened rebuild from the retired Docker-BitcoinKnotsGUI project. Source remains in a **private GitHub repository**; image distribution is via the **public Docker Hub repository** `bmmbmm01/bitcoinknotsgui`. Public images contain executable code only, not wallets or credentials. **The image was built and published on October 31, 2026. Qt browser GUI, login, and synchronization were tested. Always verify wallet backups and upstream signatures before using it for funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
+Initial hardened rebuild from the retired Docker-BitcoinKnotsGUI project. Source is now available in this **public GitHub repository**; manually reviewed images are distributed via the **public Docker Hub repository** `bmmbmm01/bitcoinknotsgui`. Public images contain executable code only, not wallets or credentials. **The image was built and published on October 31, 2026. Qt browser GUI, login, and synchronization were tested. Always verify wallet backups and upstream signatures before using it for funds.** Default Knots release: `29.4.3.knots20260508` (official bitcoinknots.org artifacts).
 
 ## Alternative native Debian / Ubuntu VM installation
 
@@ -14,11 +14,11 @@ For an OS + full blockchain + wallet stored together on a removable, encrypted p
 - Only access HTTPS GUI from trusted LAN or VPN, **never port-forward port 5800**. Set a unique WEB_AUTHENTICATION_PASSWORD outside version control.
 - Keep /config persistent and protected. Never publish wallet files, bitcoin.conf with secrets, cookies or backups.
 - A stopped node needs time to catch up when restarted. A full archival node still stores all confirmed blocks, irrespective of Knots mempool relay policy.
-- Verify official Knots release signatures before enabling automatic binary updates. **Local builds deliberately pin a version; private GHCR staging candidates track upstream releases. Production upgrades require manual approval.**
+- Verify official Knots release signatures before enabling automatic binary updates. **Local builds deliberately pin a version; GHCR staging candidates track upstream releases. Production upgrades require manual approval.**
 
 ## Build and publish to public Docker Hub
 ```sh
-git clone git@github.com:bmartino1/bitcoinGUI.git
+git clone https://github.com/bmartino1/bitcoinGUI.git
 cd bitcoinGUI
 docker build --build-arg KNOTS_VERSION=29.4.3.knots20260508 -t bmmbmm01/bitcoinknotsgui:29.4.3.knots20260508 .
 
@@ -67,7 +67,7 @@ The image can generate `/config/.bitcoin/bitcoin.conf` **only when it is absent 
 
 These are *configuration seeding* variables, not continuous synchronization: changing them later does not rewrite an existing file. RPC authentication is not generated, and no RPC/ZMQ ports are published by default. A separate LND container requires deliberately configured internal Docker networking, suitable RPC authentication and matching ZMQ endpoints; do not expose those ports publicly.
 
-See [Node Profiles / Lightning guide](docs/NODE_PROFILES.md) in the private source repository for the detailed environment table and security model.
+See [Node Profiles / Lightning guide](docs/NODE_PROFILES.md) in the source repository for the detailed environment table and security model.
 
 ## Environment
 | Name | Purpose |
@@ -89,7 +89,7 @@ Port 5900 (native VNC) is not published. Bitcoin RPC (8332) is not published; bi
 5. Test recovery using a watch-only wallet before placing live funds at risk.
 
 ## Disaster recovery
-Source: this private repository. Pull the public image from Docker Hub, or rebuild locally. Restore the separately backed up /config or wallet backup with owner-only permissions. Reuse existing /blockchain data when available, otherwise resync.
+Source: this public repository. Pull the public image from Docker Hub, or rebuild locally. Restore the separately backed up /config or wallet backup with owner-only permissions. Reuse existing /blockchain data when available, otherwise resync.
 
 Old project used download-at-start, permission mode 777, and passwordless sudo. None of those mechanisms have been carried into this implementation.
 
@@ -97,14 +97,20 @@ Old project used download-at-start, permission mode 777, and passwordless sudo. 
 - Public image: `docker.io/bmmbmm01/bitcoinknotsgui`.
 - Versioned tag: `29.4.3.knots20260508`; `latest` was published after GUI testing; prefer the explicit version tag for reproducibility.
 - Docker Hub repository must be created as **public** in your Docker Hub account before pushing, if it doesn't exist yet.
-- A public repository does **not** reveal your private GitHub repository, but published image layers and metadata are visible to anyone; never copy secrets into build context.
+- Public source, Git history, image layers and metadata are visible to anyone; never commit credentials or copy secrets into the build context.
 - Public distribution does not mean the GUI should be exposed to the public Internet.
-- Source repository can remain private; consumers pull the public image without GitHub access.
+- Public Docker Hub images can be pulled without GitHub access; GHCR package visibility is managed separately from source visibility.
 - Publishing is not automated; the Docker Hub login and push run on your Docker-capable machine.
 
 
-## Private GHCR staging automation
+## GHCR staging automation
 
-AMD64 builds on main pushes, manual requests and the 28th of each month at 09:57 UTC resolve the latest official Knots release, verify its archive checksum using the existing installer, and record image metadata without starting Qt or a Bitcoin node. No wallets, blockchain data, credentials or host volumes are used. No production GUI or mainnet migration is tested. SHA256 integrity alone is not authenticated PGP verification; independently verify official signer fingerprints/signatures before using any candidate for funds. The Dockerfile default remains pinned for intentional local builds. GHCR latest and dev are identical staging aliases; scheduled/manual runs create dated snapshots and evidence releases. Actions evidence lasts 90 days and recognized historical versions/releases are eligible for cleanup after 365 days. Keep the package private unless explicitly reviewed for public distribution. Docker Hub and native VM upgrades remain manual.
+AMD64 builds on main pushes, manual requests and the 28th of each month at 09:57 UTC resolve the latest official Knots release, verify its archive checksum using the existing installer, and record image metadata without starting Qt or a Bitcoin node. No wallets, blockchain data, credentials or host volumes are used. No production GUI or mainnet migration is tested. SHA256 integrity alone is not authenticated PGP verification; independently verify official signer fingerprints/signatures before using any candidate for funds. The Dockerfile default remains pinned for intentional local builds. GHCR latest and dev are identical staging aliases; scheduled/manual runs create dated snapshots and evidence releases. Actions evidence lasts 90 days and recognized historical versions/releases are eligible for cleanup after 365 days. GHCR staging images can be made public independently through package settings after reviewing their contents. Public packages can be pulled anonymously; private packages require authorized registry credentials. Docker Hub and native VM upgrades remain manual.
+
+```sh
+docker pull ghcr.io/bmartino1/bitcoingui:latest
+```
+
+See [GHCR maintenance](docs/GHCR.md) for the build-only workflow and promotion policy.
 
 Never automatically rewrite bitcoin.conf, enable reindex/reindex-chainstate/rescan, change pruning or indexes, or restart a production node as part of CI. Review upstream release notes and options before upgrading; back up wallets securely and stop cleanly. A new binary may require database migration or verification despite unchanged configuration. Do not downgrade against migrated data without checking compatibility.

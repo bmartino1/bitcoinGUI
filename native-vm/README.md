@@ -41,7 +41,7 @@ Install Debian 13 or Ubuntu LTS with XFCE desktop or install the desktop after t
 ```bash
 sudo apt update
 sudo apt install -y git curl ca-certificates
-git clone git@github.com:bmartino1/bitcoinGUI.git
+git clone https://github.com/bmartino1/bitcoinGUI.git
 cd bitcoinGUI/native-vm
 sudo bash ./install-native.sh
 ```

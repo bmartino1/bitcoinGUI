@@ -13,4 +13,4 @@ This is an initial code migration, **not a tested Bitcoin custody product**.
 9. Stop Bitcoin cleanly before filesystem-level copies of its databases. Test restoration.
 10. Knots policy changes do not eliminate confirmed blockchain history from archival full-node storage.
 
-No automated upgrades: update versions after upstream release verification and compatibility review.
+GHCR staging builds are automated, but no running node or native installation is upgraded automatically. Promote and deploy a candidate only after upstream signature verification and compatibility review.
