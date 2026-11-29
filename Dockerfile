@@ -13,7 +13,11 @@ ENV APP_NAME="Bitcoin Knots Qt" \
     EDITOR=mousepad \
     VISUAL=mousepad
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# jlesage may use a runtime-only /var/log symlink. Ubuntu package
+# maintainer scripts need a real writable log directory at build time.
+RUN set -eu; \
+    if [ -L /var/log ]; then mv /var/log /var/log.jlesage-link; mkdir -p /var/log; fi; \
+    apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl tar coreutils locales xdg-utils mousepad shared-mime-info desktop-file-utils \
       libfontconfig1 libfreetype6 libgl1 libegl1 libdbus-1-3 libx11-xcb1 \
       libxcb1 libxkbcommon-x11-0 libxrender1 libxext6 libxfixes3 libxi6 \
@@ -21,7 +25,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libxcb-keysyms1 libxcb-image0 libxcb-icccm4 libxcb-shape0 \
     && sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen \
     && locale-gen en_US.UTF-8 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && if [ -L /var/log.jlesage-link ]; then rm -rf /var/log; mv /var/log.jlesage-link /var/log; fi
 
 COPY install-knots.sh /usr/local/bin/install-knots.sh
 RUN chmod 755 /usr/local/bin/install-knots.sh \
